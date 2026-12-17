@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>أمانات البويرة</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--g:#0f766e;--g2:#14b8a6;--bg:#f4f7f6;--card:#fff;--tx:#1b2a28;--mut:#6b7c79;--bd:#dfe8e6;--red:#c2410c;--amb:#b45309}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:70px}
+header{background:var(--g);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:500}
+header h1{margin:0;font-size:19px}
+header p{margin:2px 0 0;font-size:12px;opacity:.85}
+.wrap{padding:12px 14px;max-width:680px;margin:auto}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--bd);background:#fff;border-radius:20px;padding:7px 14px;font-size:14px;cursor:pointer;color:var(--tx)}
+.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+select,input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-radius:10px;font:inherit;background:#fff;margin-top:4px}
+label{font-size:13px;color:var(--mut);display:block;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:13px;margin-bottom:11px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:12px;border-radius:8px;padding:3px 9px;color:#fff}
+.offer{background:var(--g)}.req{background:var(--amb)}
+.route{font-weight:bold;font-size:16px;margin:8px 0 4px}
+.mut{color:var(--mut);font-size:13px}
+.st{font-size:12px;border-radius:8px;padding:2px 8px;border:1px solid var(--bd)}
+.st.agreed{background:#e6f6f3;border-color:#99ddd2;color:var(--g)}
+.st.done{background:#eee;color:#666}
+button.b{background:var(--g);color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer}
+button.b.o{background:#fff;color:var(--g);border:1px solid var(--g)}
+button.b.w{width:100%;margin-top:14px;padding:13px;font-size:16px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;z-index:600}
+nav button{flex:1;border:0;background:none;padding:11px 4px;font:inherit;font-size:13px;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--g);font-weight:bold}
+#map{height:calc(100vh - 190px);min-height:320px;border-radius:14px;border:1px solid var(--bd)}
+.hid{display:none}
+.pin{font-size:22px;letter-spacing:6px;background:#e6f6f3;border-radius:10px;padding:8px;text-align:center;margin-top:8px;color:var(--g);font-weight:bold}
+.note{font-size:12px;color:var(--mut);margin-top:14px;line-height:1.7}
+.empty{text-align:center;color:var(--mut);padding:30px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>📦 أمانات البويرة</h1>
+  <p>تسليم الأمانات بين الأسنام وبشلول وعين بسام والبويرة وجميع بلديات الولاية</p>
+</header>
+
+<div class="wrap">
+<!-- الرئيسية -->
+<section id="v-home">
+  <div class="chips" id="chips"></div>
+  <select id="fAll"></select>
+  <div style="height:10px"></div>
+  <div id="list"></div>
+</section>
+
+<!-- نشر -->
+<section id="v-add" class="hid">
+  <div class="seg" style="margin-top:6px">
+    <button class="b" id="tOffer">عرض: عندي أمانة / أوصل</button>
+    <button class="b o" id="tReq">طلب: أحتاج من يوصل</button>
+  </div>
+  <label>من بلدية</label><select id="from"></select>
+  <label>إلى بلدية</label><select id="to"></select>
+  <label>نقطة التسليم (اسم المكان)</label>
+  <input id="place" placeholder="مثال: أمام محل ... / محطة الحافلات">
+  <button class="b o" id="gps" style="margin-top:8px;width:100%">📍 استخدام موقعي الحالي (GPS)</button>
+  <div class="mut" id="gpsState" style="margin-top:6px"></div>
+  <label>التوقيت</label><input id="when" placeholder="مثال: اليوم بعد العصر">
+  <label>ملاحظات</label><textarea id="note" rows="2" placeholder="حجم الأمانة، مع من الاتصال..."></textarea>
+  <label>رقم الهاتف</label><input id="phone" type="tel" inputmode="tel" placeholder="05 / 06 / 07 ...">
+  <button class="b w" id="save">نشر</button>
+  <p class="note">⚠️ لا تُسلَّم أمانات ممنوعة قانوناً (مخدرات، أسلحة، أدوية بلا وصفة...). التطبيق وسيط فقط ولا يتحمّل مسؤولية الأمانات.</p>
+</section>
+
+<!-- خريطة -->
+<section id="v-map" class="hid">
+  <div id="map"></div>
+</section>
+</div>
+
+<nav>
+  <button class="on" data-v="home">🏠 الرئيسية</button>
+  <button data-v="add">➕ نشر</button>
+  <button data-v="map">🗺️ الخريطة</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// بلديات ولاية البويرة (يمكن إكمال القائمة وتعديلها)
+const MAIN=["الأسنام","بشلول","عين بسام","البويرة"];
+const OTHER=["سور الغزلان","مشدالة","الأخضرية","حيزر","برج أوخريص","سوق الخميس","القادرية","بئر غبالو","الهاشمية","عين الحجر","هنيف","أعمر","عين تركي","عين لالوي","آث منصور","بودربالة","بوكرم","الشرفة","الدشمية","ديرة","الجباحية","العجيبة","الحكيمية","الخبوزية","قرومة","معمورة","مزدور","واد البردي","ريدان","الصهاريج","تاقديت","تاغزوت","زبربر","أغبالو","أهل القصر","رأوراوة"];
+const ALL=[...MAIN,...OTHER];
+// إحداثيات تقريبية للبلديات الرئيسية (للخريطة عند غياب GPS)
+const C={"الأسنام":[36.2236,3.8350],"بشلول":[36.3500,4.0370],"عين بسام":[36.2900,3.6700],"البويرة":[36.3749,3.9020]};
+
+let K="amanat_v1", posts=JSON.parse(localStorage.getItem(K)||"null");
+if(!posts){posts=[
+ {id:1,type:"offer",from:"الأسنام",to:"البويرة",place:"محطة الحافلات",when:"غداً صباحاً",note:"صندوق صغير",phone:"",lat:36.2236,lng:3.8350,st:"open"},
+ {id:2,type:"req",from:"عين بسام",to:"بشلول",place:"أمام البلدية",when:"اليوم",note:"ظرف وثائق",phone:"",lat:36.2900,lng:3.6700,st:"open"}];}
+const save=()=>localStorage.setItem(K,JSON.stringify(posts));
+
+let filter="الكل", type="offer", coords=null;
+const $=id=>document.getElementById(id);
+const opts=(sel,withAll)=>{sel.innerHTML=(withAll?'<option>كل البلديات</option>':'')+ALL.map(c=>`<option>${c}</option>`).join('')};
+opts($("fAll"),true);opts($("from"));opts($("to"));$("to").value="البويرة";
+
+// شرائح البلديات الرئيسية
+function chips(){
+  $("chips").innerHTML=["الكل",...MAIN].map(c=>`<span class="chip ${filter===c?'on':''}" data-c="${c}">${c}</span>`).join('');
+  $("chips").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{filter=e.dataset.c;$("fAll").value="كل البلديات";render()});
+}
+$("fAll").onchange=e=>{filter=e.target.value==="كل البلديات"?"الكل":e.target.value;render()};
+
+function render(){
+  chips();
+  const L=posts.filter(p=>filter==="الكل"||p.from===filter||p.to===filter).slice().reverse();
+  $("list").innerHTML=L.length?L.map(card).join(''):'<div class="empty">لا توجد عروض أو طلبات في هذه البلدية بعد</div>';
+  $("list").querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>act(b.dataset.a,+b.dataset.i));
+}
+function card(p){
+  const t=p.type==="offer"?'<span class="tag offer">عرض</span>':'<span class="tag req">طلب</span>';
+  const st={open:"مفتوح",agreed:"تم الاتفاق",done:"تم التسليم"}[p.st];
+  let btn="";
+  if(p.st==="open")btn=`<button class="b" data-a="agree" data-i="${p.id}">✅ أوافق على النقطة</button>`;
+  if(p.st==="agreed")btn=`<div class="pin">رمز التسليم: ${p.pin}</div><button class="b o" style="margin-top:8px" data-a="done" data-i="${p.id}">تأكيد الاستلام</button>`;
+  const call=p.phone?`<a class="b o" style="text-decoration:none;display:inline-block;padding:10px 14px;border-radius:10px;border:1px solid var(--g);color:var(--g);margin-inline-start:6px" href="tel:${p.phone}">📞 اتصال</a>`:"";
+  return `<div class="card"><div class="row">${t}<span class="st ${p.st}">${st}</span></div>
+  <div class="route">${p.from} ← ${p.to}</div>
+  <div class="mut">📍 ${p.place||"لم تُحدَّد"} ${p.lat?'(GPS)':''}</div>
+  <div class="mut">🕐 ${p.when||"-"}${p.note?" · "+p.note:""}</div>
+  <div style="margin-top:10px">${btn}${call}</div></div>`;
+}
+function act(a,id){
+  const p=posts.find(x=>x.id===id);
+  if(a==="agree"){p.st="agreed";p.pin=String(Math.floor(1000+Math.random()*9000))}
+  if(a==="done"){const c=prompt("أدخل رمز التسليم المكوّن من 4 أرقام");if(c!==p.pin){alert("الرمز غير صحيح");return}p.st="done"}
+  save();render();
+}
+
+// النشر
+$("tOffer").onclick=()=>setType("offer");$("tReq").onclick=()=>setType("req");
+function setType(t){type=t;$("tOffer").className="b"+(t==="offer"?"":" o");$("tReq").className="b"+(t==="req"?"":" o")}
+$("gps").onclick=()=>{
+  if(!navigator.geolocation){$("gpsState").textContent="الجهاز لا يدعم تحديد الموقع";return}
+  $("gpsState").textContent="جارٍ تحديد الموقع...";
+  navigator.geolocation.getCurrentPosition(
+    r=>{coords={lat:r.coords.latitude,lng:r.coords.longitude};$("gpsState").textContent="✅ تم تحديد موقعك (±"+Math.round(r.coords.accuracy)+" م)"},
+    ()=>{$("gpsState").textContent="تعذّر التحديد، فعّل الموقع في الهاتف أو اكتب اسم المكان"},
+    {enableHighAccuracy:true,timeout:15000});
+};
+$("save").onclick=()=>{
+  if(!$("place").value.trim()&&!coords){alert("اكتب اسم نقطة التسليم أو استعمل GPS");return}
+  const f=$("from").value,base=C[f]||C["البويرة"];
+  posts.push({id:Date.now(),type,from:f,to:$("to").value,place:$("place").value.trim(),when:$("when").value.trim(),note:$("note").value.trim(),phone:$("phone").value.trim(),lat:coords?coords.lat:base[0],lng:coords?coords.lng:base[1],st:"open"});
+  save();coords=null;["place","when","note","phone"].forEach(i=>$(i).value="");$("gpsState").textContent="";
+  show("home");
+};
+
+// الخريطة
+let map,layer;
+function drawMap(){
+  if(!map){map=L.map("map").setView([36.30,3.85],10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);layer=L.layerGroup().addTo(map)}
+  layer.clearLayers();
+  Object.entries(C).forEach(([n,[a,b]])=>L.circleMarker([a,b],{radius:6,color:"#0f766e"}).addTo(layer).bindTooltip(n,{permanent:true,direction:"top"}));
+  posts.filter(p=>p.st!=="done").forEach(p=>L.marker([p.lat,p.lng]).addTo(layer).bindPopup(`<b>${p.type==="offer"?"عرض":"طلب"}</b><br>${p.from} ← ${p.to}<br>${p.place||""}`));
+  setTimeout(()=>map.invalidateSize(),100);
+}
+
+function show(v){
+  ["home","add","map"].forEach(x=>$("v-"+x).classList.toggle("hid",x!==v));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  if(v==="home")render();if(v==="map")drawMap();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+render();
+</script>
+</body>
+</html>
